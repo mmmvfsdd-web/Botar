@@ -38,4 +38,13 @@ $video_id = $messageData["video"]["file_id"];
 $contact = $messageData["contact"];
 $contact_id = $messageData["contact"]["file_id"];
 $photo = $messageData["photo"];
-$photo_id = $messageData["message"]["photo"][0]["file_id"];
+$photo_id = $messageData["photo"][0]["file_id"];
+
+// run commands: /ping calls command_ping(), /start calls command_start(), ...
+if(!empty($messageText) && preg_match('/^\/([A-Za-z0-9_]+)/', $messageText, $m)){
+    $func = "command_" . strtolower($m[1]);
+    if(function_exists($func)){
+        $func();
+    }
+}
+?>
