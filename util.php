@@ -62,6 +62,7 @@ function sendCommand($command,$data=false,$fullReturn=false){
     curl_setopt($ch, CURLOPT_RETURNTRANSFER,true);
 
     $result = curl_exec($ch);
+    error_log("TG: " . $result);
     curl_close($ch);
     return $result;
 }
