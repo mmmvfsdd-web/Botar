@@ -79,8 +79,9 @@ function sendMedia($chatId,$type,$file){
 }
 // deleteMessage function
 function deleteMessage($chatId,$messageId){
+    $ret = false;
     if($chatId and $messageId){
-        $data = ['chat_id'=>$chat_id,'message_id'=>$messageId];
+        $data = ['chat_id'=>$chatId,'message_id'=>$messageId];
         $ret = sendCommand('deleteMessage',$data);
     }
     return $ret;
@@ -187,7 +188,7 @@ function pinChatMessage($chatId, $messageId, $notification = null){
 }
 // unpinChatMessage function 
 function unpinChatMessage($chatId){
-    return sendCommand('unpinChatMessage',['chat_id'=>$chat_id]);
+    return sendCommand('unpinChatMessage',['chat_id'=>$chatId]);
 }
 // function setChatTitle
 function setChatTitle($chatId, $title)
@@ -342,5 +343,6 @@ function getUserProfilePhotos($userId, $offset = false, $limit = false)
   $data['limit'] = $limit;
  }
     $result = sendCommand('getUserProfilePhotos', $data);
-    return $result
+    return $result;
 }
+?>
