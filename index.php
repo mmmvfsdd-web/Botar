@@ -1,50 +1,80 @@
 <?php
-require_once "config.php";
-require_once "util.php";
+require_once __DIR__ . "/config.php";
+require_once __DIR__ . "/util.php";
 
-foreach(glob("Plugins/*") as $plugin){
-    include_once $plugin;
-}
-
-$update = file_get_contents("php://input");
-//if this file accessed via browser or terminal(empty input), exit
-if(empty($update)){
-    exit("Error, don't open this file directly from your browser or terminal");
-}
-
-$updateData = json_decode($update,true);
-$messageData = isset($updateData["callback_query"]) ? $updateData["callback_query"]["message"] : $updateData["message"];
-$messageTime = $messageData["date"];
-$chatId = $messageData["chat"]["id"];
-$messageId = $messageData["message_id"];
-$messageText = $messageData["text"];
-
-$data = $updateData["callback_query"]["data"];
-$from_id = $messageData["from"]["id"];
-$from_name = $messageData["from"]["first_name"] . $messageData["from"]["last_name"];
-$from_username = $messageData["from"]["username"];
-
-// media
-$sticker = $messageData["sticker"];
-$sticker_id = $messageData["sticker"]["file_id"];
-$voice = $messageData["voice"];
-$voice_id = $messageData["voice"]["file_id"];
-$file = $messageData["document"];
-$file_id = $messageData["document"]["file_id"];
-$audio = $messageData["audio"];
-$audio_id = $messageData["audio"]["file_id"];
-$video = $messageData["video"];
-$video_id = $messageData["video"]["file_id"];
-$contact = $messageData["contact"];
-$contact_id = $messageData["contact"]["file_id"];
-$photo = $messageData["photo"];
-$photo_id = $messageData["photo"][0]["file_id"];
-
-// run commands: /ping calls command_ping(), /start calls command_start(), ...
-if(!empty($messageText) && preg_match('/^\/([A-Za-z0-9_]+)/', $messageText, $m)){
-    $func = "command_" . strtolower($m[1]);
-    if(function_exists($func)){
-        $func();
+// Load only PHP plugin files; keep the legacy Plugins directory intact.
+$pluginFiles = glob(__DIR__ . "/Plugins/*.php") ?: [];
+sort($pluginFiles, SORT_STRING);
+foreach ($pluginFiles as $plugin) {
+    if (is_file($plugin) && strtolower(pathinfo($plugin, PATHINFO_EXTENSION)) === 'php') {
+        require_once $plugin;
     }
+}
+
+$rawUpdate = file_get_contents("php://input");
+if ($rawUpdate === false || trim($rawUpdate) === '') {
+    http_response_code(200);
+    exit("Botar webhook endpoint");
+}
+$updateData = json_decode($rawUpdate, true);
+if (!is_array($updateData)) {
+    http_response_code(400);
+    exit("Invalid JSON update");
+}
+
+$callbackQuery = $updateData['callback_query'] ?? null;
+$messageData = $callbackQuery['message'] ?? ($updateData['message'] ?? ($updateData['edited_message'] ?? null));
+if (!is_array($messageData) || !isset($messageData['chat']['id'])) {
+    // Acknowledge unsupported update types safely rather than throwing PHP notices.
+    if (is_array($callbackQuery) && !empty($callbackQuery['id'])) {
+        answerCallbackQuery($callbackQuery['id']);
+    }
+    http_response_code(200);
+    exit("Update ignored");
+}
+
+$callbackFrom = is_array($callbackQuery) ? ($callbackQuery['from'] ?? []) : [];
+$messageFrom = $messageData['from'] ?? [];
+$sender = $callbackFrom ?: $messageFrom;
+$chat = $messageData['chat'] ?? [];
+
+$messageTime = $messageData['date'] ?? time();
+$chatId = $chat['id'] ?? null;
+$messageId = $messageData['message_id'] ?? null;
+$messageText = $messageData['text'] ?? ($messageData['caption'] ?? null);
+$data = $callbackQuery['data'] ?? null;
+$callbackQueryId = $callbackQuery['id'] ?? null;
+$from_id = $sender['id'] ?? null;
+$from_name = trim(($sender['first_name'] ?? '') . ' ' . ($sender['last_name'] ?? ''));
+$from_username = $sender['username'] ?? null;
+
+// Legacy media globals retained for plugins that expect them.
+$sticker = $messageData['sticker'] ?? null;
+$sticker_id = $sticker['file_id'] ?? null;
+$voice = $messageData['voice'] ?? null;
+$voice_id = $voice['file_id'] ?? null;
+$file = $messageData['document'] ?? null;
+$file_id = $file['file_id'] ?? null;
+$audio = $messageData['audio'] ?? null;
+$audio_id = $audio['file_id'] ?? null;
+$video = $messageData['video'] ?? null;
+$video_id = $video['file_id'] ?? null;
+$contact = $messageData['contact'] ?? null;
+$contact_id = $contact['file_id'] ?? null;
+$photo = $messageData['photo'] ?? null;
+$photo_id = is_array($photo) && $photo ? ($photo[count($photo)-1]['file_id'] ?? null) : null;
+
+// Route slash, exclamation, and hash command prefixes; ignore bot-address suffix.
+if (is_string($messageText) && preg_match('/^[\\/!#]([A-Za-z0-9_]+)(?:@[A-Za-z0-9_]+)?(?:\\s|$)/u', $messageText, $matches)) {
+    $function = 'command_' . strtolower($matches[1]);
+    if (function_exists($function)) {
+        $function();
+    }
+}
+
+// No callback router exists in the legacy project yet; acknowledge callbacks to
+// prevent Telegram's client spinner, while preserving callback globals for plugins.
+if ($callbackQueryId) {
+    answerCallbackQuery($callbackQueryId);
 }
 ?>
