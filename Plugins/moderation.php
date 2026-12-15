@@ -10,8 +10,11 @@ function botarIsGroupChat($chatId) {
 }
 function botarCanModerate($chatId, $userId) {
     global $sudoID;
-    if (!$userId || !botarIsGroupChat($chatId)) return false;
+    if (!$userId) return false;
     if (is_numeric($sudoID) && (string)$userId === (string)$sudoID) return true;
+    if (function_exists('botarIsAssistant') && botarIsAssistant($userId)) return true;
+    if (function_exists('botarGroupRole') && in_array(botarGroupRole($chatId, $userId), ['manager','admin'], true)) return true;
+    if (!botarIsGroupChat($chatId)) return false;
     $member = getChatMember($chatId, $userId);
     return is_array($member) && in_array(($member['status'] ?? ''), ['creator','administrator'], true);
 }
@@ -38,7 +41,8 @@ function botarDurationSeconds($value) {
 }
 function botarModerationGate() {
     global $chatId,$from_id;
-    if (!botarCanModerate($chatId,$from_id)) {
+    $allowed = function_exists('botarCanManageGroup') ? botarCanManageGroup($chatId,$from_id) : botarCanModerate($chatId,$from_id);
+    if (!$allowed) {
         sendMessage("⛔ هذا الأمر للمطور أو مشرفي المجموعة فقط.");
         return false;
     }
@@ -57,7 +61,7 @@ function botarGroupIsVip($chatId) {
     $data=json_decode(file_get_contents($path)?:'{}',true);
     if(!is_array($data))return false;
     $record=$data[(string)$chatId]??null;
-    return is_array($record)&&((int)($record['expires_at']??0)>time());
+    return is_array($record)&&!empty($record['vip'])&&((int)($record['expires_at']??0)>time());
 }
 function botarRequireVip($chatId) {
     if(botarGroupIsVip($chatId))return true;
