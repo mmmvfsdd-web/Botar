@@ -102,17 +102,27 @@ if (function_exists('botarProcessGroupFilters')) { botarProcessGroupFilters(); }
 // Run the opt-in anti-flood guard on ordinary group text before command routing.
 if (function_exists('botarProcessSpamUpdate')) { botarProcessSpamUpdate(); }
 
-// Route slash, exclamation, and hash command prefixes; ignore bot-address suffix.
-if (is_string($messageText) && preg_match('/^[\\/!#]([A-Za-z0-9_ء-ي]+)(?:@[A-Za-z0-9_]+)?(?:\\s|$)/u', $messageText, $matches)) {
-    $commandName = strtolower($matches[1]);
+// Route slash, exclamation, and hash command prefixes, including Arabic multi-word aliases.
+if (is_string($messageText) && preg_match('/^[\\/!#]([^\\s@]+)(?:@([A-Za-z0-9_]+))?(?:\\s+([^\\s]+))?/u', $messageText, $matches)) {
+    $first = strtolower($matches[1]);
+    $second = isset($matches[3]) ? strtolower($matches[3]) : '';
+    $pair = $first . ' ' . $second;
     $aliases = [
         'تفعيل'=>'add', 'شحن'=>'charge', 'فحص'=>'check', 'ترقية'=>'vip',
-        'عادية'=>'nvip', 'المدراء'=>'managers', 'المشرفين'=>'admins',
-        'طرد'=>'kick', 'حظر'=>'ban', 'كتم'=>'mute', 'تحذير'=>'warn',
-        'الحالة'=>'status', 'اعدادات'=>'settings', 'إعدادات'=>'settings',
-        'السبام'=>'spam', 'قفل'=>'lock', 'ترحيب'=>'welcome',
+        'عادية'=>'nvip', 'المدراء'=>'managers', 'المديرين'=>'managers',
+        'المشرفين'=>'admins', 'طرد'=>'kick', 'حظر'=>'ban', 'كتم'=>'mute',
+        'تحذير'=>'warn', 'الحالة'=>'status', 'اعدادات'=>'settings', 'إعدادات'=>'settings',
+        'السبام'=>'spam', 'ترحيب'=>'welcome',
+        'رفع مدير'=>'setmanager', 'ازالة مدير'=>'remmanager', 'إزالة مدير'=>'remmanager',
+        'رفع مشرف'=>'setadmin', 'ازالة مشرف'=>'remadmin', 'إزالة مشرف'=>'remadmin',
+        'الغاء حظر'=>'unban', 'إلغاء حظر'=>'unban', 'الغاء كتم'=>'unmute', 'إلغاء كتم'=>'unmute',
+        'الغاء التحذير'=>'unwarn', 'إلغاء التحذير'=>'unwarn',
+        'الغاء التحذيرات'=>'unwarns', 'إلغاء التحذيرات'=>'unwarns',
+        'حظر مؤقت'=>'tban', 'كتم مؤقت'=>'tmute', 'تحديد رسائل'=>'susermsg',
+        'تعيين التحذيرات'=>'setwarns', 'شحن مدفوع'=>'chargevip', 'فحص مدفوعة'=>'checkvip',
     ];
-    $commandName = $aliases[$commandName] ?? $commandName;
+    $commandName = $aliases[$pair] ?? ($aliases[$first] ?? $first);
+    $GLOBALS['botarCommandArgOffset'] = isset($aliases[$pair]) ? 2 : 1;
     $function = 'command_' . $commandName;
     if (function_exists($function)) {
         $function();
