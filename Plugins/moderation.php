@@ -201,15 +201,18 @@ function botarWarningCount($chatId,$userId) {
 }
 
 /** Group-scoped warning threshold persistence (default 3; configurable 2..20). */
+function botarWarningLimitPath() {
+    return dirname(__DIR__) . '/Logs/warning_limits.json';
+}
 function botarWarningLimit($chatId) {
-    $path=__DIR__.'/Logs/warning_limits.json';
+    $path=botarWarningLimitPath();
     if(!is_file($path))return 3;
     $data=json_decode(file_get_contents($path)?:'{}',true);
     $value=is_array($data)?($data[(string)$chatId]??3):3;
     return max(2,min(20,(int)$value));
 }
 function botarSetWarningLimit($chatId,$limit) {
-    $path=__DIR__.'/Logs/warning_limits.json';$dir=dirname($path);
+    $path=botarWarningLimitPath();$dir=dirname($path);
     if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir))return false;
     $fp=fopen($path,'c+');if(!$fp)return false;
     if(!flock($fp,LOCK_EX)){fclose($fp);return false;}

@@ -8,6 +8,12 @@ if (botarWarningStorePath() !== $expectedWarningPath) {
     exit(1);
 }
 
+$expectedWarningLimitPath = dirname(__DIR__) . '/Logs/warning_limits.json';
+if (botarWarningLimitPath() !== $expectedWarningLimitPath) {
+    fwrite(STDERR, "FAIL: warning-limit storage must use the project Logs directory.\\n");
+    exit(1);
+}
+
 $durationCases = [
     ['30s', 30],
     ['2h', 7200],
