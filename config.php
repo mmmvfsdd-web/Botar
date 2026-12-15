@@ -3,6 +3,7 @@
 $TOKEN = getenv("BOT_TOKEN") ?: '';
 $botUsername = getenv("BOT_USERNAME") ?: "يوزر_بوتك_بدون_@"; // without @
 $sudoID = getenv("SUDO_ID") ?: "رقم_الايدي_حقك";
+$WEBHOOK_SECRET = getenv("BOT_WEBHOOK_SECRET") ?: ''; // Set in hosting and in Telegram setWebhook.
 
 date_default_timezone_set("Asia/Riyadh");
 
