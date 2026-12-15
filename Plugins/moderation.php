@@ -109,6 +109,55 @@ function botarWarningCount($chatId,$userId) {
     $store=json_decode(file_get_contents($path)?:'{}',true);if(!is_array($store))return 0;
     return (int)($store[(string)$chatId.':'.(string)$userId]??0);
 }
+
+/** Group-scoped warning threshold persistence (default 3; configurable 2..20). */
+function botarWarningLimit($chatId) {
+    $path=__DIR__.'/Logs/warning_limits.json';
+    if(!is_file($path))return 3;
+    $data=json_decode(file_get_contents($path)?:'{}',true);
+    $value=is_array($data)?($data[(string)$chatId]??3):3;
+    return max(2,min(20,(int)$value));
+}
+function botarSetWarningLimit($chatId,$limit) {
+    $path=__DIR__.'/Logs/warning_limits.json';$dir=dirname($path);
+    if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir))return false;
+    $fp=fopen($path,'c+');if(!$fp)return false;
+    if(!flock($fp,LOCK_EX)){fclose($fp);return false;}
+    rewind($fp);$data=json_decode(stream_get_contents($fp)?:'{}',true);if(!is_array($data))$data=[];
+    $data[(string)$chatId]=(int)$limit;$json=json_encode($data,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT);
+    rewind($fp);$ok=$json!==false&&ftruncate($fp,0)&&fwrite($fp,$json)!==false&&fflush($fp);
+    flock($fp,LOCK_UN);fclose($fp);return $ok;
+}
+function command_unwarns() {
+    global $chatId;
+    if(!botarModerationGate())return;
+    $target=botarTargetOrReply(botarCommandArgs());if(!$target)return;
+    $path=__DIR__.'/Logs/warnings.json';$dir=dirname($path);
+    if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir)){sendMessage("تعذر الوصول إلى سجل التحذيرات.");return;}
+    $fp=fopen($path,'c+');if(!$fp){sendMessage("تعذر فتح سجل التحذيرات.");return;}
+    if(!flock($fp,LOCK_EX)){fclose($fp);sendMessage("تعذر قفل سجل التحذيرات.");return;}
+    rewind($fp);$store=json_decode(stream_get_contents($fp)?:'{}',true);if(!is_array($store))$store=[];
+    unset($store[(string)$chatId.':'.(string)$target]);$json=json_encode($store,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT);
+    rewind($fp);$ok=$json!==false&&ftruncate($fp,0)&&fwrite($fp,$json)!==false&&fflush($fp);
+    flock($fp,LOCK_UN);fclose($fp);
+    sendMessage($ok?"تم مسح جميع تحذيرات العضو • ID: ".$target:"تعذر حفظ سجل التحذيرات.");
+}
+function command_setwarns() {
+    global $chatId;
+    if(!botarModerationGate())return;
+    $args=botarCommandArgs();$limit=$args[0]??'';
+    if(!preg_match('/^\\d+$/',(string)$limit)||(int)$limit<2||(int)$limit>20){
+        sendMessage("الاستخدام: /setwarns 2 إلى 20 (الحد الافتراضي 3).");return;
+    }
+    sendMessage(botarSetWarningLimit($chatId,(int)$limit)?"تم ضبط حد التحذيرات في المجموعة على ".(int)$limit:"تعذر حفظ حد التحذيرات.");
+}
+function command_status() {
+    global $chatId;
+    if(!botarModerationGate())return;
+    $target=botarTargetOrReply(botarCommandArgs());if(!$target)return;
+    sendMessage("حالة العضو • ID: ".$target."\\nالتحذيرات: ".botarWarningCount($chatId,$target)." / ".botarWarningLimit($chatId));
+}
+
 function command_warn() {
     global $chatId;
     if(!botarModerationGate())return;
