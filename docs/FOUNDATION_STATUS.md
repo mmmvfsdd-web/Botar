@@ -23,7 +23,7 @@ This document is additive. Existing project files and README content are preserv
 ## Known limitations — not yet a production-ready bot
 
 - Callback buttons do not yet have a callback action router.
-- Moderation commands, settings, warnings, locks, role management, subscription/VIP system, broadcast, and developer panel are not implemented in the currently present plugin.
+- A first basic moderation subset is now implemented: ban/unban, kick, mute/unmute, warn/unwarn, warnings. Settings, lock filters, anti-spam/flood, role/assistant management, subscription/VIP, broadcast, and developer panel remain unimplemented.
 - Persistence is not implemented. README mentions JSON while util.php has a legacy PDO helper; neither is wired into a working bot database layer.
 - Webhook secret-token validation is conditional: set BOT_WEBHOOK_SECRET in hosting and pass the same value to Telegram setWebhook; empty configuration disables this check.
 - No integration test against Telegram was run. PHP lint could not be run in this execution environment because the Git clone/network lookup was unavailable.
