@@ -35,21 +35,33 @@ function command_start(){
         'is_persistent' => true,
     ];
 
-    // Send the supplied Master avatar with the welcome caption and menu.
-    // No network/API calls are made during deployment or offline checks.
-    $photoPath = __DIR__ . '/../assets/master.jpg';
-    if (!empty($chatId) && is_file($photoPath) && class_exists('CURLFile')) {
-        sendCommand('sendPhoto', [
-            'chat_id' => $chatId,
-            'photo' => new CURLFile($photoPath),
-            'caption' => $text,
-            'parse_mode' => 'Markdown',
-            'reply_markup' => json_encode($keyboard, JSON_UNESCAPED_UNICODE),
-        ]);
+    // Decode the committed avatar into a temporary file for Telegram multipart upload.
+    $avatarEncoded = @file_get_contents(__DIR__ . '/../assets/master.jpg.b64');
+    $avatar = is_string($avatarEncoded) ? base64_decode(trim($avatarEncoded), true) : false;
+    $temporaryPhoto = $avatar !== false ? tempnam(sys_get_temp_dir(), 'master-avatar-') : false;
+
+    if (!empty($chatId) && $temporaryPhoto !== false && file_put_contents($temporaryPhoto, $avatar) !== false && class_exists('CURLFile')) {
+        try {
+            sendCommand('sendPhoto', [
+                'chat_id' => $chatId,
+                'photo' => new CURLFile($temporaryPhoto, 'image/jpeg', 'master.jpg'),
+                'caption' => $text,
+                'parse_mode' => 'Markdown',
+                'reply_markup' => json_encode($keyboard, JSON_UNESCAPED_UNICODE),
+            ]);
+        } finally {
+            if (is_file($temporaryPhoto)) {
+                unlink($temporaryPhoto);
+            }
+        }
         return;
     }
 
-    // Keep the welcome message usable if the image asset is unavailable.
+    if ($temporaryPhoto !== false && is_file($temporaryPhoto)) {
+        unlink($temporaryPhoto);
+    }
+
+    // Keep the welcome message usable if the avatar cannot be loaded.
     sendMessage($text, false, $keyboard);
 }
 
