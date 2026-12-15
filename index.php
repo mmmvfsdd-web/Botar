@@ -72,6 +72,9 @@ $contact_id = $contact['file_id'] ?? null;
 $photo = $messageData['photo'] ?? null;
 $photo_id = is_array($photo) && $photo ? ($photo[count($photo)-1]['file_id'] ?? null) : null;
 
+// Run the opt-in anti-flood guard on ordinary group text before command routing.
+if (function_exists('botarProcessSpamUpdate')) { botarProcessSpamUpdate(); }
+
 // Route slash, exclamation, and hash command prefixes; ignore bot-address suffix.
 if (is_string($messageText) && preg_match('/^[\\/!#]([A-Za-z0-9_]+)(?:@[A-Za-z0-9_]+)?(?:\\s|$)/u', $messageText, $matches)) {
     $function = 'command_' . strtolower($matches[1]);
