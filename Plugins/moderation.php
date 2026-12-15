@@ -218,8 +218,8 @@ function command_warnings() {
 
 
 /** Paid daily message quota: configuration is group-scoped; counters are user/day/group scoped. */
-function botarMessageLimitPath(){return __DIR__.'/Logs/message_limits.json';}
-function botarMessageCountPath(){return __DIR__.'/Logs/message_counts.json';}
+function botarMessageLimitPath(){return __DIR__.'/../Logs/message_limits.json';}
+function botarMessageCountPath(){return __DIR__.'/../Logs/message_counts.json';}
 function botarReadJsonLocked($path,$callback){
  $dir=dirname($path);if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir))return false;
  $fp=fopen($path,'c+');if(!$fp)return false;if(!flock($fp,LOCK_EX)){fclose($fp);return false;}
