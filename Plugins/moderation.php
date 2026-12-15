@@ -77,8 +77,10 @@ function command_mute() {
     if(!botarModerationGate())return;
     $args=botarCommandArgs();$target=botarTargetOrReply($args);if(!$target)return;
     $permissions=['can_send_messages'=>false,'can_send_audios'=>false,'can_send_documents'=>false,'can_send_photos'=>false,'can_send_videos'=>false,'can_send_video_notes'=>false,'can_send_voice_notes'=>false,'can_send_polls'=>false,'can_send_other_messages'=>false,'can_add_web_page_previews'=>false];
-    $duration=botarDurationSeconds($args[0]??'');if($duration!==null)$permissions['until_date']=time()+$duration;
+    $durationIndex=isset($messageData['reply_to_message']['from']['id'])?0:1;
+    $duration=botarDurationSeconds($args[$durationIndex]??'');
     $payload=['chat_id'=>$chatId,'user_id'=>$target,'permissions'=>$permissions];
+    if($duration!==null)$payload['until_date']=time()+$duration;
     $result=sendCommand('restrictChatMember',$payload);
     sendMessage($result!==false?"تم كتم العضو • ID: ".$target:"تعذر الكتم؛ تحقق من صلاحيات البوت.");
 }
@@ -97,8 +99,7 @@ function botarWarningChange($chatId,$userId,$delta) {
     $fp=fopen($path,'c+');if(!$fp)return false;
     if(!flock($fp,LOCK_EX)){fclose($fp);return false;}
     $raw=stream_get_contents($fp);$store=json_decode($raw?:'{}',true);if(!is_array($store))$store=[];
-    $key=(string)$chatIdForKey=(string)$chatId;
-    $key=$chatIdForKey.':'.(string)$userId;
+    $key=(string)$chatId.':'.(string)$userId;
     $count=max(0,(int)($store[$key]??0)+$delta);if($count===0)unset($store[$key]);else$store[$key]=$count;
     ftruncate($fp,0);rewind($fp);$ok=fwrite($fp,json_encode($store,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT))!==false;fflush($fp);flock($fp,LOCK_UN);fclose($fp);
     return $ok?$count:false;
