@@ -18,7 +18,7 @@ Set these in your host's secret/environment settings:
 
 ## Webhook
 
-Configure Telegram's webhook to your deployed HTTPS endpoint using Bot API `setWebhook`. This initial branch does not yet enforce Telegram's webhook secret-token header; do not expose the endpoint as production-ready until secret-token validation is added.
+Configure Telegram's webhook to your deployed HTTPS endpoint using Bot API `setWebhook`. If BOT_WEBHOOK_SECRET is set, the endpoint validates Telegram's X-Telegram-Bot-Api-Secret-Token header using a constant-time comparison. Configure the same secret in Telegram setWebhook. Keep the secret unset only for local development; production should set it.
 
 ## Important
 
