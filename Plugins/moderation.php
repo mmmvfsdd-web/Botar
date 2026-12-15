@@ -179,8 +179,12 @@ function command_unmute() {
     if($result!==false)botarLedgerUpdate($chatId,$target,'remove');
     sendMessage($result!==false?"تم فك كتم العضو وإرجاع صلاحيات المجموعة • ID: ".$target:"تعذر فك الكتم.");
 }
+function botarWarningStorePath() {
+    return dirname(__DIR__) . '/Logs/warnings.json';
+}
+
 function botarWarningChange($chatId,$userId,$delta) {
-    $path=__DIR__.'/Logs/warnings.json';$dir=dirname($path);
+    $path=botarWarningStorePath();$dir=dirname($path);
     if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir))return false;
     $fp=fopen($path,'c+');if(!$fp)return false;
     if(!flock($fp,LOCK_EX)){fclose($fp);return false;}
@@ -191,7 +195,7 @@ function botarWarningChange($chatId,$userId,$delta) {
     return $ok?$count:false;
 }
 function botarWarningCount($chatId,$userId) {
-    $path=__DIR__.'/Logs/warnings.json';if(!is_file($path))return 0;
+    $path=botarWarningStorePath();if(!is_file($path))return 0;
     $store=json_decode(file_get_contents($path)?:'{}',true);if(!is_array($store))return 0;
     return (int)($store[(string)$chatId.':'.(string)$userId]??0);
 }
@@ -218,7 +222,7 @@ function command_unwarns() {
     global $chatId;
     if(!botarModerationGate())return;
     $target=botarTargetOrReply(botarCommandArgs());if(!$target)return;
-    $path=__DIR__.'/Logs/warnings.json';$dir=dirname($path);
+    $path=botarWarningStorePath();$dir=dirname($path);
     if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir)){sendMessage("تعذر الوصول إلى سجل التحذيرات.");return;}
     $fp=fopen($path,'c+');if(!$fp){sendMessage("تعذر فتح سجل التحذيرات.");return;}
     if(!flock($fp,LOCK_EX)){fclose($fp);sendMessage("تعذر قفل سجل التحذيرات.");return;}
