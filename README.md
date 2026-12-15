@@ -361,3 +361,8 @@ JSON
 - اختبارات تكامل على مجموعة Telegram تجريبية والتحقق من صلاحيات البوت عمليًا.
 
 لا تعتبر هذه النسخة جاهزة للإطلاق العام قبل ضبط متغيرات الاستضافة، وربط Volume، واجتياز اختبارات CI، ثم اختبارها يدويًا في مجموعة تجريبية. لم يتم إجراء أي اتصال حي بـ Telegram أثناء هذا التطوير.
+
+
+## Supabase storage
+
+Botar stores operational JSON documents in Supabase Postgres. Run `supabase/migrations/202612150001_botar_json_store.sql`, then configure `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in Railway. Existing `Logs/*.json` documents are imported individually on first access and retained as backups. Writes use optimistic version checks to prevent concurrent overwrites. Missing configuration or database failures fail closed; there is no silent fallback to ephemeral local state. See `docs/DEPLOYMENT.md`.

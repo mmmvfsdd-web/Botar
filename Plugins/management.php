@@ -5,32 +5,9 @@
  */
 function botarManageStorePath($name) { return __DIR__ . '/../Logs/' . $name . '.json'; }
 
-function botarManageStore($name, $callback) {
-    $path = botarManageStorePath($name);
-    $dir = dirname($path);
-    if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) return false;
-    $fp = fopen($path, 'c+');
-    if (!$fp || !flock($fp, LOCK_EX)) { if ($fp) fclose($fp); return false; }
-    try {
-        rewind($fp);
-        $data = json_decode(stream_get_contents($fp) ?: '{}', true);
-        if (!is_array($data)) $data = [];
-        $result = $callback($data);
-        $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
-        $ok = $json !== false && rewind($fp) !== false && ftruncate($fp, 0) && fwrite($fp, $json) !== false && fflush($fp);
-    } finally {
-        flock($fp, LOCK_UN);
-        fclose($fp);
-    }
-    return $ok ? $result : false;
-}
+function botarManageStore($name,$callback){return botarJsonMutate($name,$callback,botarManageStorePath($name));}
 
-function botarManageRead($name) {
-    $path = botarManageStorePath($name);
-    if (!is_file($path)) return [];
-    $data = json_decode(file_get_contents($path) ?: '{}', true);
-    return is_array($data) ? $data : [];
-}
+function botarManageRead($name){$d=botarJsonRead($name,botarManageStorePath($name));return is_array($d)?$d:[];}
 
 function botarIsOwner($userId = null) {
     global $sudoID, $from_id;

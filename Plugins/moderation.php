@@ -58,14 +58,7 @@ function botarTargetOrReply($args) {
 }
 
 /** Premium entitlement check: subscription records use expires_at Unix timestamps per chat. */
-function botarGroupIsVip($chatId) {
-    $path=__DIR__.'/../Logs/subscriptions.json';
-    if(!is_file($path))return false;
-    $data=json_decode(file_get_contents($path)?:'{}',true);
-    if(!is_array($data))return false;
-    $record=$data[(string)$chatId]??null;
-    return is_array($record)&&!empty($record['vip'])&&((int)($record['expires_at']??0)>time());
-}
+function botarGroupIsVip($chatId){$d=botarManageRead('subscriptions');$r=$d[(string)$chatId]??null;return is_array($r)&&!empty($r['vip'])&&(int)($r['expires_at']??0)>time();}
 function botarRequireVip($chatId) {
     if(botarGroupIsVip($chatId))return true;
     sendMessage("هذه الميزة للمجموعات المدفوعة فقط. لم يتم تنفيذ الإجراء.");
@@ -100,27 +93,8 @@ function command_tmute() {
 
 /** Bot-maintained moderation ledger (not Telegram's authoritative full member lists). */
 function botarModerationLedgerPath(){return __DIR__.'/../Logs/moderation_ledger.json';}
-function botarLedgerUpdate($chatId,$userId,$kind,$expiresAt=null){
- $path=botarModerationLedgerPath();$dir=dirname($path);if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir))return false;
- $fp=fopen($path,'c+');if(!$fp)return false;if(!flock($fp,LOCK_EX)){fclose($fp);return false;}
- rewind($fp);$d=json_decode(stream_get_contents($fp)?:'{}',true);if(!is_array($d))$d=[];
- $chat=(string)$chatId;$uid=(string)$userId;if(!isset($d[$chat])||!is_array($d[$chat]))$d[$chat]=[];
- if(!isset($d[$chat][$uid])||!is_array($d[$chat][$uid]))$d[$chat][$uid]=[];
- if($kind==='remove'){unset($d[$chat][$uid]['ban'],$d[$chat][$uid]['mute']);}
-elseif($kind==='remove_ban'){unset($d[$chat][$uid]['ban']);}
-elseif($kind==='remove_mute'){unset($d[$chat][$uid]['mute']);}
- else{$d[$chat][$uid][$kind]=['updated_at'=>time(),'expires_at'=>$expiresAt?(int)$expiresAt:null];}
- if(empty($d[$chat][$uid]))unset($d[$chat][$uid]);
- $json=json_encode($d,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT);rewind($fp);$ok=$json!==false&&ftruncate($fp,0)&&fwrite($fp,$json)!==false&&fflush($fp);
- flock($fp,LOCK_UN);fclose($fp);return $ok;
-}
-function botarLedgerList($chatId,$kind){
- $path=botarModerationLedgerPath();if(!is_file($path))return [];
- $d=json_decode(file_get_contents($path)?:'{}',true);$users=$d[(string)$chatId]??[];if(!is_array($users))return [];
- $now=time();$out=[];foreach($users as $uid=>$entry){$record=is_array($entry)?($entry[$kind]??null):null;if(!is_array($record))continue;
-  if(!empty($record['expires_at'])&&(int)$record['expires_at']<=$now)continue;$out[$uid]=$record;
- }return $out;
-}
+function botarLedgerUpdate($chatId,$userId,$kind,$expiresAt=null){return botarJsonMutate('moderation_ledger',function(&$d)use($chatId,$userId,$kind,$expiresAt){$c=(string)$chatId;$u=(string)$userId;if(!isset($d[$c])||!is_array($d[$c]))$d[$c]=[];if(!isset($d[$c][$u])||!is_array($d[$c][$u]))$d[$c][$u]=[];if($kind==='remove'){unset($d[$c][$u]['ban'],$d[$c][$u]['mute']);}elseif($kind==='remove_ban'){unset($d[$c][$u]['ban']);}elseif($kind==='remove_mute'){unset($d[$c][$u]['mute']);}else{$d[$c][$u][$kind]=['updated_at'=>time(),'expires_at'=>$expiresAt?(int)$expiresAt:null];}if(empty($d[$c][$u]))unset($d[$c][$u]);return true;},botarModerationLedgerPath())===true;}
+function botarLedgerList($chatId,$kind){$d=botarJsonRead('moderation_ledger',botarModerationLedgerPath());$users=is_array($d)?($d[(string)$chatId]??[]):[];if(!is_array($users))return [];$now=time();$out=[];foreach($users as $id=>$entry){$r=is_array($entry)?($entry[$kind]??null):null;if(!is_array($r))continue;if(!empty($r['expires_at'])&&(int)$r['expires_at']<=$now)continue;$out[$id]=$r;}return $out;}
 function command_banlist(){
  global $chatId;if(!botarModerationGate())return;
  $items=botarLedgerList($chatId,'ban');if(!$items){sendMessage("لا توجد حالات حظر مسجلة بواسطة البوت في سجله.");return;}
@@ -190,58 +164,16 @@ function botarWarningStorePath() {
     return dirname(__DIR__) . '/Logs/warnings.json';
 }
 
-function botarWarningChange($chatId,$userId,$delta) {
-    $path=botarWarningStorePath();$dir=dirname($path);
-    if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir))return false;
-    $fp=fopen($path,'c+');if(!$fp)return false;
-    if(!flock($fp,LOCK_EX)){fclose($fp);return false;}
-    $raw=stream_get_contents($fp);$store=json_decode($raw?:'{}',true);if(!is_array($store))$store=[];
-    $key=(string)$chatId.':'.(string)$userId;
-    $count=max(0,(int)($store[$key]??0)+$delta);if($count===0)unset($store[$key]);else$store[$key]=$count;
-    ftruncate($fp,0);rewind($fp);$ok=fwrite($fp,json_encode($store,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT))!==false;fflush($fp);flock($fp,LOCK_UN);fclose($fp);
-    return $ok?$count:false;
-}
-function botarWarningCount($chatId,$userId) {
-    $path=botarWarningStorePath();if(!is_file($path))return 0;
-    $store=json_decode(file_get_contents($path)?:'{}',true);if(!is_array($store))return 0;
-    return (int)($store[(string)$chatId.':'.(string)$userId]??0);
-}
+function botarWarningChange($chatId,$userId,$delta){return botarJsonMutate('warnings',function(&$d)use($chatId,$userId,$delta){$k=(string)$chatId.':'.(string)$userId;$n=max(0,(int)($d[$k]??0)+$delta);if($n===0)unset($d[$k]);else$d[$k]=$n;return $n;},botarWarningStorePath());}
+function botarWarningCount($chatId,$userId){$d=botarJsonRead('warnings',botarWarningStorePath());return is_array($d)?(int)($d[(string)$chatId.':'.(string)$userId]??0):0;}
 
 /** Group-scoped warning threshold persistence (default 3; configurable 2..20). */
 function botarWarningLimitPath() {
     return dirname(__DIR__) . '/Logs/warning_limits.json';
 }
-function botarWarningLimit($chatId) {
-    $path=botarWarningLimitPath();
-    if(!is_file($path))return 3;
-    $data=json_decode(file_get_contents($path)?:'{}',true);
-    $value=is_array($data)?($data[(string)$chatId]??3):3;
-    return max(2,min(20,(int)$value));
-}
-function botarSetWarningLimit($chatId,$limit) {
-    $path=botarWarningLimitPath();$dir=dirname($path);
-    if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir))return false;
-    $fp=fopen($path,'c+');if(!$fp)return false;
-    if(!flock($fp,LOCK_EX)){fclose($fp);return false;}
-    rewind($fp);$data=json_decode(stream_get_contents($fp)?:'{}',true);if(!is_array($data))$data=[];
-    $data[(string)$chatId]=(int)$limit;$json=json_encode($data,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT);
-    rewind($fp);$ok=$json!==false&&ftruncate($fp,0)&&fwrite($fp,$json)!==false&&fflush($fp);
-    flock($fp,LOCK_UN);fclose($fp);return $ok;
-}
-function command_unwarns() {
-    global $chatId;
-    if(!botarModerationGate())return;
-    $target=botarTargetOrReply(botarCommandArgs());if(!$target)return;
-    $path=botarWarningStorePath();$dir=dirname($path);
-    if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir)){sendMessage("تعذر الوصول إلى سجل التحذيرات.");return;}
-    $fp=fopen($path,'c+');if(!$fp){sendMessage("تعذر فتح سجل التحذيرات.");return;}
-    if(!flock($fp,LOCK_EX)){fclose($fp);sendMessage("تعذر قفل سجل التحذيرات.");return;}
-    rewind($fp);$store=json_decode(stream_get_contents($fp)?:'{}',true);if(!is_array($store))$store=[];
-    unset($store[(string)$chatId.':'.(string)$target]);$json=json_encode($store,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT);
-    rewind($fp);$ok=$json!==false&&ftruncate($fp,0)&&fwrite($fp,$json)!==false&&fflush($fp);
-    flock($fp,LOCK_UN);fclose($fp);
-    sendMessage($ok?"تم مسح جميع تحذيرات العضو • ID: ".$target:"تعذر حفظ سجل التحذيرات.");
-}
+function botarWarningLimit($chatId){$d=botarJsonRead('warning_limits',botarWarningLimitPath());$v=is_array($d)?($d[(string)$chatId]??3):3;return max(2,min(20,(int)$v));}
+function botarSetWarningLimit($chatId,$limit){return botarJsonMutate('warning_limits',function(&$d)use($chatId,$limit){$d[(string)$chatId]=(int)$limit;return true;},botarWarningLimitPath())===true;}
+function command_unwarns(){global $chatId;if(!botarModerationGate())return;$target=botarTargetOrReply(botarCommandArgs());if(!$target)return;$ok=botarJsonMutate('warnings',function(&$d)use($chatId,$target){unset($d[(string)$chatId.':'.(string)$target]);return true;},botarWarningStorePath());sendMessage($ok===true?"تم مسح جميع تحذيرات العضو • ID: ".$target:"تعذر حفظ سجل التحذيرات.");}
 function command_setwarns() {
     global $chatId;
     if(!botarModerationGate())return;
@@ -288,18 +220,8 @@ function command_warnings() {
 /** Paid daily message quota: configuration is group-scoped; counters are user/day/group scoped. */
 function botarMessageLimitPath(){return __DIR__.'/../Logs/message_limits.json';}
 function botarMessageCountPath(){return __DIR__.'/../Logs/message_counts.json';}
-function botarReadJsonLocked($path,$callback){
- $dir=dirname($path);if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir))return false;
- $fp=fopen($path,'c+');if(!$fp)return false;if(!flock($fp,LOCK_EX)){fclose($fp);return false;}
- rewind($fp);$data=json_decode(stream_get_contents($fp)?:'{}',true);if(!is_array($data))$data=[];
- $result=$callback($data);$json=json_encode($data,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT);
- rewind($fp);$ok=$json!==false&&ftruncate($fp,0)&&fwrite($fp,$json)!==false&&fflush($fp);
- flock($fp,LOCK_UN);fclose($fp);return $ok?$result:false;
-}
-function botarMessageLimit($chatId){
- $p=botarMessageLimitPath();if(!is_file($p))return 0;$d=json_decode(file_get_contents($p)?:'{}',true);
- return is_array($d)?(int)($d[(string)$chatId]??0):0;
-}
+function botarReadJsonLocked($path,$callback){return botarJsonMutate(botarJsonStoreNameFromPath($path),$callback,$path);}
+function botarMessageLimit($chatId){$d=botarJsonRead('message_limits',botarMessageLimitPath());return is_array($d)?(int)($d[(string)$chatId]??0):0;}
 function command_susermsg(){
  global $chatId;
  if(!botarModerationGate()||!botarRequireVip($chatId))return;

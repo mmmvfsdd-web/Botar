@@ -1,21 +1,8 @@
 <?php
 /** Group settings and message-type locks, stored per chat as documented by README. */
 function botarGroupSettingsPath(){ return __DIR__.'/../Logs/group_settings.json'; }
-function botarGroupSettings($chatId){
-    $all=is_file(botarGroupSettingsPath())?json_decode(file_get_contents(botarGroupSettingsPath())?:'{}',true):[];
-    return is_array($all)?($all[(string)$chatId]??[]):[];
-}
-function botarSetGroupSetting($chatId,$key,$value){
-    $path=botarGroupSettingsPath();$dir=dirname($path);
-    if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir))return false;
-    $fp=fopen($path,'c+');if(!$fp)return false;
-    if(!flock($fp,LOCK_EX)){fclose($fp);return false;}
-    rewind($fp);$all=json_decode(stream_get_contents($fp)?:'{}',true);if(!is_array($all))$all=[];
-    if(!isset($all[(string)$chatId])||!is_array($all[(string)$chatId]))$all[(string)$chatId]=[];
-    $all[(string)$chatId][$key]=$value;$json=json_encode($all,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT);
-    rewind($fp);$ok=$json!==false&&ftruncate($fp,0)&&fwrite($fp,$json)!==false&&fflush($fp);
-    flock($fp,LOCK_UN);fclose($fp);return $ok;
-}
+function botarGroupSettings($chatId){$d=botarJsonRead('group_settings',botarGroupSettingsPath());return is_array($d)?($d[(string)$chatId]??[]):[];}
+function botarSetGroupSetting($chatId,$key,$value){return botarJsonMutate('group_settings',function(&$d)use($chatId,$key,$value){if(!isset($d[(string)$chatId])||!is_array($d[(string)$chatId]))$d[(string)$chatId]=[];$d[(string)$chatId][$key]=$value;return true;},botarGroupSettingsPath())===true;}
 function botarSettingsAuthorized($chatId){
     global $from_id;
     if(function_exists('botarCanManageGroup'))return botarCanManageGroup($chatId,$from_id);

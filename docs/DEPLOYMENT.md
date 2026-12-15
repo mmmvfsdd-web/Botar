@@ -27,3 +27,13 @@ Configure Telegram's webhook to your deployed HTTPS endpoint using Bot API `setW
 ## Important
 
 The repository includes core moderation, subscription, assistant/role, welcome and message-lock commands, but the complete developer dashboard, broadcast workflow, channel notification linking and several advanced settings from README are still not implemented. Run offline regression tests and use a staging group before public deployment. Do not treat successful PHP lint as proof that Telegram permissions behave correctly.
+
+
+## Supabase JSON storage
+
+1. Run `supabase/migrations/202612150001_botar_json_store.sql` in the Supabase SQL Editor.
+2. Set Railway variables `SUPABASE_URL` (project URL) and `SUPABASE_SECRET_KEY` (Supabase secret/service-role key). Keep the key only in Railway secrets.
+3. Redeploy. Each existing `Logs/*.json` document is imported to Supabase on first access. Original files are retained and never deleted.
+4. `/?health=1` reports whether required configuration exists; it does not contact Supabase or Telegram.
+
+State mutations use versioned compare-and-swap RPC calls to avoid concurrent lost updates. Missing configuration or database failures stop state operations rather than silently writing to ephemeral storage. Keep `Logs/` writable for legacy import and diagnostic logs.

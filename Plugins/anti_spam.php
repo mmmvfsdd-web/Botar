@@ -15,20 +15,8 @@ function botarSpamWriteStore($fp, $data) {
     rewind($fp); if (!ftruncate($fp, 0)) return false;
     return fwrite($fp, $json) !== false && fflush($fp);
 }
-function botarSpamWithStore($callback) {
-    $path = botarSpamStorePath(); $dir = dirname($path);
-    if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) return false;
-    $fp = fopen($path, 'c+'); if (!$fp) return false;
-    if (!flock($fp, LOCK_EX)) { fclose($fp); return false; }
-    try { $store = botarSpamReadStore($fp); $result = $callback($store); $writeOk = botarSpamWriteStore($fp, $store); }
-    finally { flock($fp, LOCK_UN); fclose($fp); }
-    return $writeOk ? $result : false;
-}
-function botarSpamEnabled($chatId) {
-    $path = botarSpamStorePath(); if (!is_file($path)) return false;
-    $store = json_decode(file_get_contents($path) ?: '{}', true);
-    return is_array($store) && !empty($store['settings'][(string)$chatId]['enabled']);
-}
+function botarSpamWithStore($callback){return botarJsonMutate('antispam',$callback,botarSpamStorePath());}
+function botarSpamEnabled($chatId){$d=botarJsonRead('antispam',botarSpamStorePath());return is_array($d)&&!empty($d['settings'][(string)$chatId]['enabled']);}
 /** Returns true when this update crosses the flood threshold (6 messages/8s or 3 identical/15s). */
 function botarSpamObserve($chatId, $userId, $messageId, $text, $timestamp) {
     $fingerprint = hash('sha256', strtolower(trim((string)$text)));

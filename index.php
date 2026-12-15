@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . "/config.php";
 require_once __DIR__ . "/util.php";
+require_once __DIR__ . "/Plugins/storage.php";
 
 // A read-only health check for hosting diagnostics. It never contacts Telegram or exposes secrets.
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && (($_GET['health'] ?? '') === '1')) {
