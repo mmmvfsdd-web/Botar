@@ -16,7 +16,15 @@ if ($rawUpdate === false || trim($rawUpdate) === '') {
     http_response_code(200);
     exit("Botar webhook endpoint");
 }
-// If configured, verify Telegram's webhook secret header before processing updates.\n$expectedSecret = $WEBHOOK_SECRET ?? '';\n$providedSecret = $_SERVER['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN'] ?? '';\nif ($expectedSecret !== '' && !hash_equals($expectedSecret, $providedSecret)) {\n    http_response_code(403);\n    exit('Forbidden');\n}\n\n$updateData = json_decode($rawUpdate, true);
+// If configured, verify Telegram's webhook secret header before processing updates.
+$expectedSecret = $WEBHOOK_SECRET ?? '';
+$providedSecret = $_SERVER['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN'] ?? '';
+if ($expectedSecret !== '' && !hash_equals($expectedSecret, $providedSecret)) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+$updateData = json_decode($rawUpdate, true);
 if (!is_array($updateData)) {
     http_response_code(400);
     exit("Invalid JSON update");
