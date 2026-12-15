@@ -106,6 +106,19 @@ if (is_string($messageText) && preg_match('/^[\\/!#]([A-Za-z0-9_]+)(?:@[A-Za-z0-
     }
 }
 
+// Handle the three exact labels shown on the Master welcome keyboard.
+$menuActions = [
+    'إضافة ماستر ➕' => 'command_master_add',
+    'مركز الأوامر 📚' => 'command_master_commands',
+    'الدعم 💬' => 'command_master_support',
+];
+if (is_string($messageText) && isset($menuActions[$messageText])) {
+    $function = $menuActions[$messageText];
+    if (function_exists($function)) {
+        $function();
+    }
+}
+
 // No callback router exists in the legacy project yet; acknowledge callbacks to
 // prevent Telegram's client spinner, while preserving callback globals for plugins.
 if ($callbackQueryId) {
