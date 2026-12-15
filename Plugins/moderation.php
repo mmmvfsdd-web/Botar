@@ -71,7 +71,9 @@ function command_tban() {
     $durationIndex=isset($messageData['reply_to_message']['from']['id'])?0:1;
     $duration=botarDurationSeconds($args[$durationIndex]??'');
     if($duration===null){sendMessage("حدد مدة مثل 30m أو 2h أو 7d (من 30 ثانية إلى 366 يومًا).");return;}
-    $result=sendCommand('banChatMember',['chat_id'=>$chatId,'user_id'=>$target,'until_date'=>time()+$duration]);
+    $until=time()+$duration;
+    $result=sendCommand('banChatMember',['chat_id'=>$chatId,'user_id'=>$target,'until_date'=>$until]);
+    if($result!==false)botarLedgerUpdate($chatId,$target,'ban',$until);
     sendMessage($result!==false?"تم حظر العضو مؤقتًا • ID: ".$target:"تعذر الحظر المؤقت؛ تحقق من صلاحيات البوت.");
 }
 function command_tmute() {
@@ -82,8 +84,42 @@ function command_tmute() {
     $duration=botarDurationSeconds($args[$durationIndex]??'');
     if($duration===null){sendMessage("حدد مدة مثل 30m أو 2h أو 7d (من 30 ثانية إلى 366 يومًا).");return;}
     $permissions=['can_send_messages'=>false,'can_send_audios'=>false,'can_send_documents'=>false,'can_send_photos'=>false,'can_send_videos'=>false,'can_send_video_notes'=>false,'can_send_voice_notes'=>false,'can_send_polls'=>false,'can_send_other_messages'=>false,'can_add_web_page_previews'=>false];
-    $result=sendCommand('restrictChatMember',['chat_id'=>$chatId,'user_id'=>$target,'permissions'=>$permissions,'until_date'=>time()+$duration]);
+    $until=time()+$duration;
+    $result=sendCommand('restrictChatMember',['chat_id'=>$chatId,'user_id'=>$target,'permissions'=>$permissions,'until_date'=>$until]);
+    if($result!==false)botarLedgerUpdate($chatId,$target,'mute',$until);
     sendMessage($result!==false?"تم كتم العضو مؤقتًا • ID: ".$target:"تعذر الكتم المؤقت؛ تحقق من صلاحيات البوت.");
+}
+
+
+/** Bot-maintained moderation ledger (not Telegram's authoritative full member lists). */
+function botarModerationLedgerPath(){return __DIR__.'/../Logs/moderation_ledger.json';}
+function botarLedgerUpdate($chatId,$userId,$kind,$expiresAt=null){
+ $path=botarModerationLedgerPath();$dir=dirname($path);if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir))return false;
+ $fp=fopen($path,'c+');if(!$fp)return false;if(!flock($fp,LOCK_EX)){fclose($fp);return false;}
+ rewind($fp);$d=json_decode(stream_get_contents($fp)?:'{}',true);if(!is_array($d))$d=[];
+ $chat=(string)$chatId;$uid=(string)$userId;if(!isset($d[$chat])||!is_array($d[$chat]))$d[$chat]=[];
+ if($kind==='remove'){unset($d[$chat][$uid]);}
+ else{$d[$chat][$uid]=['kind'=>$kind,'updated_at'=>time(),'expires_at'=>$expiresAt?(int)$expiresAt:null];}
+ $json=json_encode($d,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT);rewind($fp);$ok=$json!==false&&ftruncate($fp,0)&&fwrite($fp,$json)!==false&&fflush($fp);
+ flock($fp,LOCK_UN);fclose($fp);return $ok;
+}
+function botarLedgerList($chatId,$kind){
+ $path=botarModerationLedgerPath();if(!is_file($path))return [];
+ $d=json_decode(file_get_contents($path)?:'{}',true);$items=$d[(string)$chatId]??[];if(!is_array($items))return [];
+ $now=time();foreach($items as $uid=>$entry){if(!is_array($entry)||($entry['kind']??'')!==$kind)unset($items[$uid]);elseif(!empty($entry['expires_at'])&&(int)$entry['expires_at']<=$now)unset($items[$uid]);}
+ return $items;
+}
+function command_banlist(){
+ global $chatId;if(!botarModerationGate())return;
+ $items=botarLedgerList($chatId,'ban');if(!$items){sendMessage("لا توجد حالات حظر مسجلة بواسطة البوت في سجله.");return;}
+ $lines=[];foreach(array_slice($items,0,40,true) as $uid=>$e)$lines[]="• ID ".$uid.(!empty($e['expires_at'])?" — ينتهي ".date('Y-m-d H:i',(int)$e['expires_at']):" — دائم");
+ sendMessage("سجل الحظر الذي نفذه البوت (حتى 40):\n".implode("\n",$lines));
+}
+function command_mutelist(){
+ global $chatId;if(!botarModerationGate())return;
+ $items=botarLedgerList($chatId,'mute');if(!$items){sendMessage("لا توجد حالات كتم مسجلة بواسطة البوت في سجله.");return;}
+ $lines=[];foreach(array_slice($items,0,40,true) as $uid=>$e)$lines[]="• ID ".$uid.(!empty($e['expires_at'])?" — ينتهي ".date('Y-m-d H:i',(int)$e['expires_at']):" — غير محدد");
+ sendMessage("سجل الكتم الذي نفذه البوت (حتى 40):\n".implode("\n",$lines));
 }
 
 function command_ban() {
@@ -91,6 +127,7 @@ function command_ban() {
     if(!botarModerationGate())return;
     $args=botarCommandArgs();$target=botarTargetOrReply($args);if(!$target)return;
     $result=sendCommand('banChatMember',['chat_id'=>$chatId,'user_id'=>$target]);
+    if($result!==false)botarLedgerUpdate($chatId,$target,'ban');
     sendMessage($result!==false?"تم حظر العضو • ID: ".$target:"تعذر الحظر؛ تحقق من صلاحيات البوت.");
 }
 function command_unban() {
@@ -98,6 +135,7 @@ function command_unban() {
     if(!botarModerationGate())return;
     $target=botarTargetOrReply(botarCommandArgs());if(!$target)return;
     $result=unbanChatMember($chatId,$target);
+    if($result!==false)botarLedgerUpdate($chatId,$target,'remove');
     sendMessage($result!==false?"تم فك الحظر • ID: ".$target:"تعذر فك الحظر.");
 }
 function command_kick() {
@@ -119,6 +157,7 @@ function command_mute() {
     $payload=['chat_id'=>$chatId,'user_id'=>$target,'permissions'=>$permissions];
     if($duration!==null)$payload['until_date']=time()+$duration;
     $result=sendCommand('restrictChatMember',$payload);
+    if($result!==false)botarLedgerUpdate($chatId,$target,'mute',$duration!==null?time()+$duration:null);
     sendMessage($result!==false?"تم كتم العضو • ID: ".$target:"تعذر الكتم؛ تحقق من صلاحيات البوت.");
 }
 function command_unmute() {
@@ -128,6 +167,7 @@ function command_unmute() {
     $chat=getChat($chatId);$permissions=$chat['permissions']??null;
     if(!is_array($permissions)){sendMessage("لم أتمكن من قراءة صلاحيات المجموعة الافتراضية؛ أوقفت فك الكتم لتجنب منح صلاحيات إضافية.");return;}
     $result=sendCommand('restrictChatMember',['chat_id'=>$chatId,'user_id'=>$target,'permissions'=>$permissions]);
+    if($result!==false)botarLedgerUpdate($chatId,$target,'remove');
     sendMessage($result!==false?"تم فك كتم العضو وإرجاع صلاحيات المجموعة • ID: ".$target:"تعذر فك الكتم.");
 }
 function botarWarningChange($chatId,$userId,$delta) {
