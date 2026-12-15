@@ -16,6 +16,10 @@ Set these in your host's secret/environment settings:
 - Web server configured to route the webhook URL to `index.php`.
 - Writable `Logs/` directory only if file logging is enabled.
 
+## Read-only health check
+
+Open `https://YOUR-DOMAIN/?health=1` in a browser. The endpoint returns JSON with the PHP version and required-extension checks. It does not contact Telegram, read or expose the bot token, or change webhook settings. HTTP 200 means the required PHP extensions are available; HTTP 503 means a required extension is missing. The Logs writable flag is informational.
+
 ## Webhook
 
 Configure Telegram's webhook to your deployed HTTPS endpoint using Bot API `setWebhook`. If BOT_WEBHOOK_SECRET is set, the endpoint validates Telegram's X-Telegram-Bot-Api-Secret-Token header using a constant-time comparison. Configure the same secret in Telegram setWebhook. Keep the secret unset only for local development; production should set it.
