@@ -7,6 +7,6 @@ $WEBHOOK_SECRET = getenv("BOT_WEBHOOK_SECRET") ?: ''; // Set in hosting and in T
 
 date_default_timezone_set("Asia/Riyadh");
 
-// Legacy database variables are intentionally left unset until a real DB
-// implementation/configuration is added. Do not put credentials in this file.
+// Supabase credentials are read directly from the hosting environment by Plugins/storage.php.
+// Never place database secrets in this file or commit them to source control.
 ?>

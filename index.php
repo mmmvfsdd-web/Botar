@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . "/config.php";
 require_once __DIR__ . "/util.php";
+require_once __DIR__ . "/Plugins/storage.php";
 
 // A read-only health check for hosting diagnostics. It never contacts Telegram or exposes secrets.
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && (($_GET['health'] ?? '') === '1')) {
@@ -11,8 +12,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && (($_GET['health'] ?? '') ===
         'curl_extension' => extension_loaded('curl'),
         'json_extension' => extension_loaded('json'),
         'logs_directory_writable' => is_dir(__DIR__ . '/Logs') && is_writable(__DIR__ . '/Logs'),
+        'supabase_configured' => botarSupabaseConfigured(),
     ];
-    $healthy = $checks['curl_extension'] && $checks['json_extension'];
+    $healthy = $checks['curl_extension'] && $checks['json_extension'] && $checks['supabase_configured'];
     http_response_code($healthy ? 200 : 503);
     echo json_encode([
         'service' => 'Botar',
