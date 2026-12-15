@@ -20,9 +20,9 @@ function botarSpamWithStore($callback) {
     if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) return false;
     $fp = fopen($path, 'c+'); if (!$fp) return false;
     if (!flock($fp, LOCK_EX)) { fclose($fp); return false; }
-    try { $store = botarSpamReadStore($fp); $result = $callback($store); botarSpamWriteStore($fp, $store); }
+    try { $store = botarSpamReadStore($fp); $result = $callback($store); $writeOk = botarSpamWriteStore($fp, $store); }
     finally { flock($fp, LOCK_UN); fclose($fp); }
-    return $result;
+    return $writeOk ? $result : false;
 }
 function botarSpamEnabled($chatId) {
     $path = botarSpamStorePath(); if (!is_file($path)) return false;
@@ -54,7 +54,10 @@ function botarProcessSpamUpdate() {
     if (preg_match('/^[\\/!#][A-Za-z0-9_]+(?:@[A-Za-z0-9_]+)?(?:\\s|$)/u', $messageText)) return;
     if (!botarSpamEnabled($chatId)) return;
     // Keep group owners/admins and the configured bot owner out of enforcement.
-    if (function_exists('botarCanModerate') && botarCanModerate($chatId, $from_id)) return;
+    global $sudoID;
+    if (isset($sudoID) && is_numeric($sudoID) && (string)$from_id === (string)$sudoID) return;
+    $member = getChatMember($chatId, $from_id);
+    if (is_array($member) && in_array(($member['status'] ?? ''), ['creator','administrator'], true)) return;
     $triggered = botarSpamObserve($chatId,$from_id,$messageId,$messageText,(int)$messageTime);
     if ($triggered) {
         deleteMessage($chatId,$messageId);
