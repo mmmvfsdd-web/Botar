@@ -163,7 +163,7 @@ function command_warn() {
     if(!botarModerationGate())return;
     $target=botarTargetOrReply(botarCommandArgs());if(!$target)return;
     $count=botarWarningChange($chatId,$target,1);
-    sendMessage($count===false?"تعذر حفظ التحذير.":"تم تحذير العضو • ID: ".$target."\nعدد التحذيرات: ".$count);
+    sendMessage($count===false?"تعذر حفظ التحذير.":"تم تحذير العضو • ID: ".$target."\nعدد التحذيرات: ".$count." / ".botarWarningLimit($chatId).($count>=botarWarningLimit($chatId)?"\nبلغ الحد المحدد؛ لم ينفذ إجراء تلقائي.":""));
 }
 function command_unwarn() {
     global $chatId;
