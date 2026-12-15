@@ -95,12 +95,25 @@ $photo_id = is_array($photo) && $photo ? ($photo[count($photo)-1]['file_id'] ?? 
 // Enforce the paid daily per-user message quota before command routing.
 if (function_exists('botarEnforceDailyMessageLimit') && !isset($updateData['edited_message'])) { botarEnforceDailyMessageLimit(); }
 
+// Run group settings and safety filters before command routing.
+if (function_exists('botarProcessNewMembers')) { botarProcessNewMembers(); }
+if (function_exists('botarProcessGroupFilters')) { botarProcessGroupFilters(); }
+
 // Run the opt-in anti-flood guard on ordinary group text before command routing.
 if (function_exists('botarProcessSpamUpdate')) { botarProcessSpamUpdate(); }
 
 // Route slash, exclamation, and hash command prefixes; ignore bot-address suffix.
-if (is_string($messageText) && preg_match('/^[\\/!#]([A-Za-z0-9_]+)(?:@[A-Za-z0-9_]+)?(?:\\s|$)/u', $messageText, $matches)) {
-    $function = 'command_' . strtolower($matches[1]);
+if (is_string($messageText) && preg_match('/^[\\/!#]([A-Za-z0-9_ء-ي]+)(?:@[A-Za-z0-9_]+)?(?:\\s|$)/u', $messageText, $matches)) {
+    $commandName = strtolower($matches[1]);
+    $aliases = [
+        'تفعيل'=>'add', 'شحن'=>'charge', 'فحص'=>'check', 'ترقية'=>'vip',
+        'عادية'=>'nvip', 'المدراء'=>'managers', 'المشرفين'=>'admins',
+        'طرد'=>'kick', 'حظر'=>'ban', 'كتم'=>'mute', 'تحذير'=>'warn',
+        'الحالة'=>'status', 'اعدادات'=>'settings', 'إعدادات'=>'settings',
+        'السبام'=>'spam', 'قفل'=>'lock', 'ترحيب'=>'welcome',
+    ];
+    $commandName = $aliases[$commandName] ?? $commandName;
+    $function = 'command_' . $commandName;
     if (function_exists($function)) {
         $function();
     }
