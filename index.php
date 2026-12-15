@@ -2,6 +2,26 @@
 require_once __DIR__ . "/config.php";
 require_once __DIR__ . "/util.php";
 
+// A read-only health check for hosting diagnostics. It never contacts Telegram or exposes secrets.
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && (($_GET['health'] ?? '') === '1')) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    $checks = [
+        'php' => PHP_VERSION,
+        'curl_extension' => extension_loaded('curl'),
+        'json_extension' => extension_loaded('json'),
+        'logs_directory_writable' => is_dir(__DIR__ . '/Logs') && is_writable(__DIR__ . '/Logs'),
+    ];
+    $healthy = $checks['curl_extension'] && $checks['json_extension'];
+    http_response_code($healthy ? 200 : 503);
+    echo json_encode([
+        'service' => 'Botar',
+        'status' => $healthy ? 'ok' : 'degraded',
+        'checks' => $checks,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 // Load only PHP plugin files; keep the legacy Plugins directory intact.
 $pluginFiles = glob(__DIR__ . "/Plugins/*.php") ?: [];
 sort($pluginFiles, SORT_STRING);
