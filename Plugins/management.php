@@ -102,11 +102,11 @@ function botarSubscription($chatId) {
     $r = $all[(string)$chatId] ?? [];
     return is_array($r) ? $r : [];
 }
-function botarSetSubscription($chatId, $days, $vip = false) {
+function botarSetSubscription($chatId, $days, $vip = null) {
     return botarManageStore('subscriptions', function (&$d) use ($chatId,$days,$vip) {
         $key = (string)$chatId;
         $current = max(time(), (int)($d[$key]['expires_at'] ?? 0));
-        $d[$key] = ['expires_at'=>$current + ((int)$days * 86400),'vip'=>(bool)$vip,'updated_at'=>time(),'updated_by'=>(string)($GLOBALS['from_id']??'')];
+        $d[$key] = ['expires_at'=>$current + ((int)$days * 86400),'vip'=>$vip === null ? !empty($d[$key]['vip']) : (bool)$vip,'updated_at'=>time(),'updated_by'=>(string)($GLOBALS['from_id']??'')];
         return $d[$key];
     });
 }
@@ -116,8 +116,15 @@ function botarSubscriptionText($chatId) {
     $days = (int)ceil(($expires-time())/86400);
     return "الاشتراك فعال.\nالأيام المتبقية: " . $days . "\nالنوع: " . (!empty($r['vip']) ? 'VIP' : 'Free');
 }
+function botarRequireGroupContext() {
+    global $chat;
+    if (in_array(($chat['type'] ?? ''), ['group','supergroup'], true)) return true;
+    sendMessage('هذا الأمر يعمل داخل المجموعات فقط.');
+    return false;
+}
 function botarSubscriptionCommand($vipOnly = false) {
     global $chatId;
+    if (!botarRequireGroupContext()) return;
     if (!botarIsOwnerOrAssistant()) { sendMessage("هذا الأمر للمطور أو مساعد المطور فقط."); return; }
     $args = botarCommandArgs();
     $days = isset($args[0]) && preg_match('/^\d+$/',(string)$args[0]) ? (int)$args[0] : 30;
@@ -142,27 +149,28 @@ function command_add() {
 }
 function command_charge() { botarSubscriptionCommand(false); }
 function command_chargevip() { botarSubscriptionCommand(true); }
-function command_check() { global $chatId; sendMessage(botarSubscriptionText($chatId)); }
+function command_check() { global $chatId; if (!botarRequireGroupContext()) return; sendMessage(botarSubscriptionText($chatId)); }
 function command_checkvip() {
-    global $chatId; $r=botarSubscription($chatId);
+    global $chatId; if (!botarRequireGroupContext()) return; $r=botarSubscription($chatId);
     if (empty($r['vip']) || (int)($r['expires_at']??0)<=time()) { sendMessage("لا يوجد اشتراك VIP فعال لهذه المجموعة."); return; }
     sendMessage("اشتراك VIP فعال. الأيام المتبقية: ".(int)ceil(((int)$r['expires_at']-time())/86400));
 }
 function command_vip() {
     if (!botarIsOwner()) { sendMessage("ترقية المجموعات إلى VIP للمطور الأساسي فقط."); return; }
-    global $chatId; $r=botarSubscription($chatId); $remaining=max(0,(int)($r['expires_at']??0)-time());
+    global $chatId; if (!botarRequireGroupContext()) return; $r=botarSubscription($chatId); $remaining=max(0,(int)($r['expires_at']??0)-time());
     $ok=botarManageStore('subscriptions',function(&$d)use($chatId,$remaining){$k=(string)$chatId;$d[$k]=['expires_at'=>time()+$remaining,'vip'=>true,'updated_at'=>time(),'updated_by'=>(string)$GLOBALS['from_id']];return true;});
     sendMessage($ok?"تمت ترقية المجموعة إلى VIP.":"تعذرت ترقية المجموعة.");
 }
 function command_nvip() {
     if (!botarIsOwner()) { sendMessage("إلغاء VIP للمطور الأساسي فقط."); return; }
-    global $chatId;
+    global $chatId; if (!botarRequireGroupContext()) return;
     $ok=botarManageStore('subscriptions',function(&$d)use($chatId){$k=(string)$chatId;if(isset($d[$k]))$d[$k]['vip']=false;return true;});
     sendMessage($ok?"تم إرجاع المجموعة إلى الخطة المجانية.":"تعذر تحديث الاشتراك.");
 }
 
 function botarSetGroupRole($role, $remove = false) {
     global $chatId,$from_id;
+    if (!botarRequireGroupContext()) return;
     if (!botarCanManageGroup($chatId,$from_id)) { sendMessage("هذا الأمر للمدير أو المشرف المخول فقط."); return; }
     $args=botarCommandArgs();$target=botarManagementTarget($args);
     if (!$target) { sendMessage("استخدم الأمر بالرد على العضو أو أرفق رقمه التعريفي."); return; }
@@ -183,6 +191,7 @@ function command_mangers(){botarListGroupRole('manager');}
 function command_admins(){botarListGroupRole('admin');}
 function botarListGroupRole($role) {
     global $chatId;
+    if (!botarRequireGroupContext()) return;
     $d=botarManageRead('group_roles');$items=$d[(string)$chatId]??[];$out=[];
     foreach($items as $id=>$r)if($r===$role)$out[]=$id;
     sendMessage($out?"قائمة ".($role==='manager'?'المدراء':'المشرفين').":\n".implode("\n",array_map(fn($id)=>'• '.$id,$out)):"القائمة فارغة.");
