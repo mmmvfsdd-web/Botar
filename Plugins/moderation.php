@@ -99,7 +99,9 @@ function botarLedgerUpdate($chatId,$userId,$kind,$expiresAt=null){
  rewind($fp);$d=json_decode(stream_get_contents($fp)?:'{}',true);if(!is_array($d))$d=[];
  $chat=(string)$chatId;$uid=(string)$userId;if(!isset($d[$chat])||!is_array($d[$chat]))$d[$chat]=[];
  if(!isset($d[$chat][$uid])||!is_array($d[$chat][$uid]))$d[$chat][$uid]=[];
- if($kind==='remove'){unset($d[$chat][$uid]['ban'],$d[$chat][$uid]['mute']);}\n elseif($kind==='remove_ban'){unset($d[$chat][$uid]['ban']);}\n elseif($kind==='remove_mute'){unset($d[$chat][$uid]['mute']);}
+ if($kind==='remove'){unset($d[$chat][$uid]['ban'],$d[$chat][$uid]['mute']);}
+elseif($kind==='remove_ban'){unset($d[$chat][$uid]['ban']);}
+elseif($kind==='remove_mute'){unset($d[$chat][$uid]['mute']);}
  else{$d[$chat][$uid][$kind]=['updated_at'=>time(),'expires_at'=>$expiresAt?(int)$expiresAt:null];}
  if(empty($d[$chat][$uid]))unset($d[$chat][$uid]);
  $json=json_encode($d,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT);rewind($fp);$ok=$json!==false&&ftruncate($fp,0)&&fwrite($fp,$json)!==false&&fflush($fp);
@@ -116,13 +118,17 @@ function command_banlist(){
  global $chatId;if(!botarModerationGate())return;
  $items=botarLedgerList($chatId,'ban');if(!$items){sendMessage("لا توجد حالات حظر مسجلة بواسطة البوت في سجله.");return;}
  $lines=[];foreach(array_slice($items,0,40,true) as $uid=>$e)$lines[]="• ID ".$uid.(!empty($e['expires_at'])?" — ينتهي ".date('Y-m-d H:i',(int)$e['expires_at']):" — دائم");
- sendMessage("سجل الحظر الذي نفذه البوت (حتى 40):\n".implode("\n",$lines));
+ sendMessage("سجل الحظر الذي نفذه البوت (حتى 40):
+".implode("
+",$lines));
 }
 function command_mutelist(){
  global $chatId;if(!botarModerationGate())return;
  $items=botarLedgerList($chatId,'mute');if(!$items){sendMessage("لا توجد حالات كتم مسجلة بواسطة البوت في سجله.");return;}
  $lines=[];foreach(array_slice($items,0,40,true) as $uid=>$e)$lines[]="• ID ".$uid.(!empty($e['expires_at'])?" — ينتهي ".date('Y-m-d H:i',(int)$e['expires_at']):" — غير محدد");
- sendMessage("سجل الكتم الذي نفذه البوت (حتى 40):\n".implode("\n",$lines));
+ sendMessage("سجل الكتم الذي نفذه البوت (حتى 40):
+".implode("
+",$lines));
 }
 
 function command_ban() {
@@ -235,7 +241,8 @@ function command_status() {
     global $chatId;
     if(!botarModerationGate())return;
     $target=botarTargetOrReply(botarCommandArgs());if(!$target)return;
-    sendMessage("حالة العضو • ID: ".$target."\\nالتحذيرات: ".botarWarningCount($chatId,$target)." / ".botarWarningLimit($chatId));
+    sendMessage("حالة العضو • ID: ".$target."\
+التحذيرات: ".botarWarningCount($chatId,$target)." / ".botarWarningLimit($chatId));
 }
 
 function command_warn() {
@@ -243,20 +250,24 @@ function command_warn() {
     if(!botarModerationGate())return;
     $target=botarTargetOrReply(botarCommandArgs());if(!$target)return;
     $count=botarWarningChange($chatId,$target,1);
-    sendMessage($count===false?"تعذر حفظ التحذير.":"تم تحذير العضو • ID: ".$target."\nعدد التحذيرات: ".$count." / ".botarWarningLimit($chatId).($count>=botarWarningLimit($chatId)?"\nبلغ الحد المحدد؛ لم ينفذ إجراء تلقائي.":""));
+    sendMessage($count===false?"تعذر حفظ التحذير.":"تم تحذير العضو • ID: ".$target."
+عدد التحذيرات: ".$count." / ".botarWarningLimit($chatId).($count>=botarWarningLimit($chatId)?"
+بلغ الحد المحدد؛ لم ينفذ إجراء تلقائي.":""));
 }
 function command_unwarn() {
     global $chatId;
     if(!botarModerationGate())return;
     $target=botarTargetOrReply(botarCommandArgs());if(!$target)return;
     $count=botarWarningChange($chatId,$target,-1);
-    sendMessage($count===false?"تعذر تعديل التحذيرات.":"تم حذف تحذير واحد • ID: ".$target."\nالمتبقي: ".$count);
+    sendMessage($count===false?"تعذر تعديل التحذيرات.":"تم حذف تحذير واحد • ID: ".$target."
+المتبقي: ".$count);
 }
 function command_warnings() {
     global $chatId;
     if(!botarModerationGate())return;
     $target=botarTargetOrReply(botarCommandArgs());if(!$target)return;
-    sendMessage("تحذيرات العضو • ID: ".$target."\nالعدد: ".botarWarningCount($chatId,$target));
+    sendMessage("تحذيرات العضو • ID: ".$target."
+العدد: ".botarWarningCount($chatId,$target));
 }
 
 
@@ -284,7 +295,8 @@ function command_susermsg(){
   sendMessage($ok?"تم تعطيل حد الرسائل اليومي.":"تعذر حفظ الإعداد.");return;
  }
  if(!preg_match('/^\d+$/',$value)||(int)$value<1||(int)$value>1000){
-  sendMessage("الاستخدام: /susermsg 1-1000 أو /susermsg off\nيحدد عدد الرسائل النصية اليومية لكل عضو.");return;
+  sendMessage("الاستخدام: /susermsg 1-1000 أو /susermsg off
+يحدد عدد الرسائل النصية اليومية لكل عضو.");return;
  }
  $limit=(int)$value;$ok=botarReadJsonLocked(botarMessageLimitPath(),function(&$d)use($chatId,$limit){$d[(string)$chatId]=$limit;return true;});
  sendMessage($ok?"تم تحديد الحد اليومي لكل عضو بـ ".$limit." رسالة.":"تعذر حفظ الإعداد.");
