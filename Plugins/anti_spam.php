@@ -31,7 +31,7 @@ function botarSpamEnabled($chatId) {
 }
 /** Returns true when this update crosses the flood threshold (6 messages/8s or 3 identical/15s). */
 function botarSpamObserve($chatId, $userId, $messageId, $text, $timestamp) {
-    $fingerprint = hash('sha256', mb_strtolower(trim((string)$text), 'UTF-8'));
+    $fingerprint = hash('sha256', strtolower(trim((string)$text)));
     return botarSpamWithStore(function (&$store) use ($chatId,$userId,$messageId,$fingerprint,$timestamp) {
         $key = (string)$chatId . ':' . (string)$userId;
         $events = $store['events'][$key] ?? [];
@@ -53,6 +53,8 @@ function botarProcessSpamUpdate() {
         trim($messageText)==='' || !empty($sender['is_bot'])) return;
     if (preg_match('/^[\\/!#][A-Za-z0-9_]+(?:@[A-Za-z0-9_]+)?(?:\\s|$)/u', $messageText)) return;
     if (!botarSpamEnabled($chatId)) return;
+    // Keep group owners/admins and the configured bot owner out of enforcement.
+    if (function_exists('botarCanModerate') && botarCanModerate($chatId, $from_id)) return;
     $triggered = botarSpamObserve($chatId,$from_id,$messageId,$messageText,(int)$messageTime);
     if ($triggered) {
         deleteMessage($chatId,$messageId);
