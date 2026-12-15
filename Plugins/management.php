@@ -59,6 +59,12 @@ function botarCanManageGroup($chatId, $userId) {
     if (in_array($role, ['manager','admin'], true)) return true;
     return function_exists('botarCanModerate') && botarCanModerate($chatId, $userId);
 }
+function botarCanAssignGroupRoles($chatId, $userId) {
+    if (botarIsOwner($userId) || botarIsAssistant($userId)) return true;
+    if (!function_exists('botarIsGroupChat') || !botarIsGroupChat($chatId)) return false;
+    $member = getChatMember($chatId, $userId);
+    return is_array($member) && in_array(($member['status'] ?? ''), ['creator','administrator'], true);
+}
 
 function botarManagementTarget($args) {
     global $messageData;
@@ -157,7 +163,7 @@ function command_checkvip() {
 }
 function command_vip() {
     if (!botarIsOwner()) { sendMessage("ترقية المجموعات إلى VIP للمطور الأساسي فقط."); return; }
-    global $chatId; if (!botarRequireGroupContext()) return; $r=botarSubscription($chatId); $remaining=max(0,(int)($r['expires_at']??0)-time());
+    global $chatId; if (!botarRequireGroupContext()) return; $r=botarSubscription($chatId); $remaining=max(30*86400,(int)($r['expires_at']??0)-time());
     $ok=botarManageStore('subscriptions',function(&$d)use($chatId,$remaining){$k=(string)$chatId;$d[$k]=['expires_at'=>time()+$remaining,'vip'=>true,'updated_at'=>time(),'updated_by'=>(string)$GLOBALS['from_id']];return true;});
     sendMessage($ok?"تمت ترقية المجموعة إلى VIP.":"تعذرت ترقية المجموعة.");
 }
@@ -171,7 +177,7 @@ function command_nvip() {
 function botarSetGroupRole($role, $remove = false) {
     global $chatId,$from_id;
     if (!botarRequireGroupContext()) return;
-    if (!botarCanManageGroup($chatId,$from_id)) { sendMessage("هذا الأمر للمدير أو المشرف المخول فقط."); return; }
+    if (!botarCanAssignGroupRoles($chatId,$from_id)) { sendMessage("تعيين رتب ماستر متاح للمطور ومساعده ومنشئ المجموعة ومشرفيها فقط."); return; }
     $args=botarCommandArgs();$target=botarManagementTarget($args);
     if (!$target) { sendMessage("استخدم الأمر بالرد على العضو أو أرفق رقمه التعريفي."); return; }
     if ($target === (string)$from_id && !botarIsOwner()) { sendMessage("لا يمكنك تغيير رتبتك بنفسك."); return; }
