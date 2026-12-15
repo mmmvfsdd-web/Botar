@@ -5,6 +5,8 @@ function command_ping(){
 }
 
 function command_start(){
+    global $chatId;
+
     $text = "*أهلاً بك في ماستر* ⬡
 
 أقدم لك بوت حماية وإدارة متكامل للمجموعات، يوفر أدوات متقدمة للإشراف، ويحمي قروبك من التخريب والسبام والوسائط المخالفة، مع إدارة الصلاحيات وتنظيم الأعضاء بسهولة.
@@ -33,6 +35,21 @@ function command_start(){
         'is_persistent' => true,
     ];
 
+    // Send the supplied Master avatar with the welcome caption and menu.
+    // No network/API calls are made during deployment or offline checks.
+    $photoPath = __DIR__ . '/../assets/master.jpg';
+    if (!empty($chatId) && is_file($photoPath) && class_exists('CURLFile')) {
+        sendCommand('sendPhoto', [
+            'chat_id' => $chatId,
+            'photo' => new CURLFile($photoPath),
+            'caption' => $text,
+            'parse_mode' => 'Markdown',
+            'reply_markup' => json_encode($keyboard, JSON_UNESCAPED_UNICODE),
+        ]);
+        return;
+    }
+
+    // Keep the welcome message usable if the image asset is unavailable.
     sendMessage($text, false, $keyboard);
 }
 
