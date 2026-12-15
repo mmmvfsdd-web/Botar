@@ -14,11 +14,11 @@ Set these in your host's secret/environment settings:
 - PHP extensions: cURL and JSON.
 - HTTPS public endpoint; Telegram webhooks require HTTPS.
 - Web server configured to route the webhook URL to `index.php`.
-- Writable `Logs/` directory for JSON state and logs. On Railway, attach a persistent Volume mounted at `/app/Logs`; without it, JSON data may be lost when the container is replaced.
+- Writable `Logs/` directory for one-time legacy JSON import and diagnostic logs. Operational state is stored in Supabase; a Railway Volume is not required for ongoing state.
 
 ## Read-only health check
 
-Open `https://YOUR-DOMAIN/?health=1` in a browser. The endpoint returns JSON with the PHP version and required-extension checks. It does not contact Telegram, read or expose the bot token, or change webhook settings. HTTP 200 means the required PHP extensions are available; HTTP 503 means a required extension is missing. The Logs writable flag is informational.
+Open `https://YOUR-DOMAIN/?health=1` in a browser. The endpoint returns JSON with the PHP version, required-extension checks, and whether Supabase environment variables are configured. It does not contact Telegram or Supabase, read or expose secrets, or change webhook settings. HTTP 200 means required extensions and Supabase configuration are present; HTTP 503 means one is missing. The Logs writable flag is informational.
 
 ## Webhook
 
