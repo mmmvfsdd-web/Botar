@@ -215,4 +215,57 @@ function command_warnings() {
     $target=botarTargetOrReply(botarCommandArgs());if(!$target)return;
     sendMessage("تحذيرات العضو • ID: ".$target."\nالعدد: ".botarWarningCount($chatId,$target));
 }
+
+
+/** Paid daily message quota: configuration is group-scoped; counters are user/day/group scoped. */
+function botarMessageLimitPath(){return __DIR__.'/../Logs/message_limits.json';}
+function botarMessageCountPath(){return __DIR__.'/../Logs/message_counts.json';}
+function botarReadJsonLocked($path,$callback){
+ $dir=dirname($path);if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir))return false;
+ $fp=fopen($path,'c+');if(!$fp)return false;if(!flock($fp,LOCK_EX)){fclose($fp);return false;}
+ rewind($fp);$data=json_decode(stream_get_contents($fp)?:'{}',true);if(!is_array($data))$data=[];
+ $result=$callback($data);$json=json_encode($data,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT);
+ rewind($fp);$ok=$json!==false&&ftruncate($fp,0)&&fwrite($fp,$json)!==false&&fflush($fp);
+ flock($fp,LOCK_UN);fclose($fp);return $ok?$result:false;
+}
+function botarMessageLimit($chatId){
+ $p=botarMessageLimitPath();if(!is_file($p))return 0;$d=json_decode(file_get_contents($p)?:'{}',true);
+ return is_array($d)?(int)($d[(string)$chatId]??0):0;
+}
+function command_susermsg(){
+ global $chatId;
+ if(!botarModerationGate()||!botarRequireVip($chatId))return;
+ $args=botarCommandArgs();$value=strtolower((string)($args[0]??''));
+ if(in_array($value,['off','0','تعطيل'],true)){
+  $ok=botarReadJsonLocked(botarMessageLimitPath(),function(&$d)use($chatId){unset($d[(string)$chatId]);return true;});
+  sendMessage($ok?"تم تعطيل حد الرسائل اليومي.":"تعذر حفظ الإعداد.");return;
+ }
+ if(!preg_match('/^\d+$/',$value)||(int)$value<1||(int)$value>1000){
+  sendMessage("الاستخدام: /susermsg 1-1000 أو /susermsg off\nيحدد عدد الرسائل النصية اليومية لكل عضو.");return;
+ }
+ $limit=(int)$value;$ok=botarReadJsonLocked(botarMessageLimitPath(),function(&$d)use($chatId,$limit){$d[(string)$chatId]=$limit;return true;});
+ sendMessage($ok?"تم تحديد الحد اليومي لكل عضو بـ ".$limit." رسالة.":"تعذر حفظ الإعداد.");
+}
+function botarEnforceDailyMessageLimit(){
+ global $chatId,$from_id,$messageData,$messageText,$messageId;
+ if(!botarIsGroupChat($chatId)||empty($from_id)||empty($messageId))return;
+ if(!empty($messageData['from']['is_bot']))return;
+ // Commands remain usable even after a member reaches the quota.
+ if(is_string($messageText)&&preg_match('/^[\/!#][A-Za-z0-9_]+(?:@[A-Za-z0-9_]+)?(?:\s|$)/u',$messageText))return;
+ $limit=botarMessageLimit($chatId);if($limit<1)return;
+ // Group moderators and the configured owner are not subject to member quotas.
+ if(botarCanModerate($chatId,$from_id))return;
+ $day=date('Y-m-d');$key=(string)$chatId.':'.$day.':'.(string)$from_id;
+ $count=botarReadJsonLocked(botarMessageCountPath(),function(&$d)use($key,$day,$chatId,$from_id){
+  // Prune stale day records for this group during its next write.
+  foreach(array_keys($d) as $k){if(strpos($k,(string)$chatId.':')===0&&strpos($k,(string)$chatId.':'.$day.':')!==0)unset($d[$k]);}
+  $d[$key]=(int)($d[$key]??0)+1;return $d[$key];
+ });
+ if($count===false)return;
+ if($count>$limit){
+  deleteMessage($chatId,$messageId);
+  if($count===$limit+1)sendMessage("وصلت للحد اليومي (".$limit." رسالة). سيتم حذف رسائلك النصية الزائدة حتى يبدأ يوم جديد.");
+ }
+}
+
 ?>

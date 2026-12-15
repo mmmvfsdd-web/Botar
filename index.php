@@ -72,6 +72,9 @@ $contact_id = $contact['file_id'] ?? null;
 $photo = $messageData['photo'] ?? null;
 $photo_id = is_array($photo) && $photo ? ($photo[count($photo)-1]['file_id'] ?? null) : null;
 
+// Enforce the paid daily per-user message quota before command routing.
+if (function_exists('botarEnforceDailyMessageLimit') && !isset($updateData['edited_message'])) { botarEnforceDailyMessageLimit(); }
+
 // Run the opt-in anti-flood guard on ordinary group text before command routing.
 if (function_exists('botarProcessSpamUpdate')) { botarProcessSpamUpdate(); }
 
