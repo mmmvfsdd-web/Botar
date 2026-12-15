@@ -49,6 +49,43 @@ function botarTargetOrReply($args) {
     if(!$target)sendMessage("استخدم الأمر بالرد على العضو أو أرفق رقمه التعريفي.");
     return $target;
 }
+
+/** Premium entitlement check: subscription records use expires_at Unix timestamps per chat. */
+function botarGroupIsVip($chatId) {
+    $path=__DIR__.'/../Logs/subscriptions.json';
+    if(!is_file($path))return false;
+    $data=json_decode(file_get_contents($path)?:'{}',true);
+    if(!is_array($data))return false;
+    $record=$data[(string)$chatId]??null;
+    return is_array($record)&&((int)($record['expires_at']??0)>time());
+}
+function botarRequireVip($chatId) {
+    if(botarGroupIsVip($chatId))return true;
+    sendMessage("هذه الميزة للمجموعات المدفوعة فقط. لم يتم تنفيذ الإجراء.");
+    return false;
+}
+function command_tban() {
+    global $chatId,$messageData;
+    if(!botarModerationGate()||!botarRequireVip($chatId))return;
+    $args=botarCommandArgs();$target=botarTargetOrReply($args);if(!$target)return;
+    $durationIndex=isset($messageData['reply_to_message']['from']['id'])?0:1;
+    $duration=botarDurationSeconds($args[$durationIndex]??'');
+    if($duration===null){sendMessage("حدد مدة مثل 30m أو 2h أو 7d (من 30 ثانية إلى 366 يومًا).");return;}
+    $result=sendCommand('banChatMember',['chat_id'=>$chatId,'user_id'=>$target,'until_date'=>time()+$duration]);
+    sendMessage($result!==false?"تم حظر العضو مؤقتًا • ID: ".$target:"تعذر الحظر المؤقت؛ تحقق من صلاحيات البوت.");
+}
+function command_tmute() {
+    global $chatId,$messageData;
+    if(!botarModerationGate()||!botarRequireVip($chatId))return;
+    $args=botarCommandArgs();$target=botarTargetOrReply($args);if(!$target)return;
+    $durationIndex=isset($messageData['reply_to_message']['from']['id'])?0:1;
+    $duration=botarDurationSeconds($args[$durationIndex]??'');
+    if($duration===null){sendMessage("حدد مدة مثل 30m أو 2h أو 7d (من 30 ثانية إلى 366 يومًا).");return;}
+    $permissions=['can_send_messages'=>false,'can_send_audios'=>false,'can_send_documents'=>false,'can_send_photos'=>false,'can_send_videos'=>false,'can_send_video_notes'=>false,'can_send_voice_notes'=>false,'can_send_polls'=>false,'can_send_other_messages'=>false,'can_add_web_page_previews'=>false];
+    $result=sendCommand('restrictChatMember',['chat_id'=>$chatId,'user_id'=>$target,'permissions'=>$permissions,'until_date'=>time()+$duration]);
+    sendMessage($result!==false?"تم كتم العضو مؤقتًا • ID: ".$target:"تعذر الكتم المؤقت؛ تحقق من صلاحيات البوت.");
+}
+
 function command_ban() {
     global $chatId;
     if(!botarModerationGate())return;
