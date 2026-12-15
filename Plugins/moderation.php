@@ -22,7 +22,10 @@ function botarCommandArgs() {
     global $messageText;
     if (!is_string($messageText)) return [];
     $parts = preg_split('/\\s+/', trim($messageText));
-    array_shift($parts);
+    $skip = max(1, (int)($GLOBALS['botarCommandArgOffset'] ?? 1));
+    for ($i = 0; $i < $skip; $i++) {
+        if ($parts) array_shift($parts);
+    }
     return $parts ?: [];
 }
 function botarResolveTarget($args) {
