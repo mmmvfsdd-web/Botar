@@ -1,8 +1,9 @@
 FROM php:8.4-cli
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libcurl4-openssl-dev \
-    && docker-php-ext-install curl \
+    && apt-get install -y --no-install-recommends libcurl4-openssl-dev libjpeg62-turbo-dev libpng-dev libwebp-dev \
+    && docker-php-ext-configure gd --with-jpeg --with-webp \
+    && docker-php-ext-install curl gd \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
