@@ -1,15 +1,11 @@
 <?php
-$TOKEN = getenv("BOT_TOKEN"); // يقرأ التوكن من Railway Variables
-$botUsername = "يوزر_بوتك_بدون_@"; // bot username without @
-
-/*
-$databaseHost = "localhost";
-$databaseName = ""; // db name
-$databaseUsername = ""; // db username
-$databasePassword = ""; // db password
-*/
-
-$sudoID = "رقم_الايدي_حقك"; // sudo id
+// Never commit the real Telegram token. Configure it as BOT_TOKEN in hosting.
+$TOKEN = getenv("BOT_TOKEN") ?: '';
+$botUsername = getenv("BOT_USERNAME") ?: "يوزر_بوتك_بدون_@"; // without @
+$sudoID = getenv("SUDO_ID") ?: "رقم_الايدي_حقك";
 
 date_default_timezone_set("Asia/Riyadh");
+
+// Legacy database variables are intentionally left unset until a real DB
+// implementation/configuration is added. Do not put credentials in this file.
 ?>
