@@ -98,16 +98,19 @@ function botarLedgerUpdate($chatId,$userId,$kind,$expiresAt=null){
  $fp=fopen($path,'c+');if(!$fp)return false;if(!flock($fp,LOCK_EX)){fclose($fp);return false;}
  rewind($fp);$d=json_decode(stream_get_contents($fp)?:'{}',true);if(!is_array($d))$d=[];
  $chat=(string)$chatId;$uid=(string)$userId;if(!isset($d[$chat])||!is_array($d[$chat]))$d[$chat]=[];
- if($kind==='remove'){unset($d[$chat][$uid]);}
- else{$d[$chat][$uid]=['kind'=>$kind,'updated_at'=>time(),'expires_at'=>$expiresAt?(int)$expiresAt:null];}
+ if(!isset($d[$chat][$uid])||!is_array($d[$chat][$uid]))$d[$chat][$uid]=[];
+ if($kind==='remove'){unset($d[$chat][$uid]['ban'],$d[$chat][$uid]['mute']);}
+ else{$d[$chat][$uid][$kind]=['updated_at'=>time(),'expires_at'=>$expiresAt?(int)$expiresAt:null];}
+ if(empty($d[$chat][$uid]))unset($d[$chat][$uid]);
  $json=json_encode($d,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT);rewind($fp);$ok=$json!==false&&ftruncate($fp,0)&&fwrite($fp,$json)!==false&&fflush($fp);
  flock($fp,LOCK_UN);fclose($fp);return $ok;
 }
 function botarLedgerList($chatId,$kind){
  $path=botarModerationLedgerPath();if(!is_file($path))return [];
- $d=json_decode(file_get_contents($path)?:'{}',true);$items=$d[(string)$chatId]??[];if(!is_array($items))return [];
- $now=time();foreach($items as $uid=>$entry){if(!is_array($entry)||($entry['kind']??'')!==$kind)unset($items[$uid]);elseif(!empty($entry['expires_at'])&&(int)$entry['expires_at']<=$now)unset($items[$uid]);}
- return $items;
+ $d=json_decode(file_get_contents($path)?:'{}',true);$users=$d[(string)$chatId]??[];if(!is_array($users))return [];
+ $now=time();$out=[];foreach($users as $uid=>$entry){$record=is_array($entry)?($entry[$kind]??null):null;if(!is_array($record))continue;
+  if(!empty($record['expires_at'])&&(int)$record['expires_at']<=$now)continue;$out[$uid]=$record;
+ }return $out;
 }
 function command_banlist(){
  global $chatId;if(!botarModerationGate())return;
