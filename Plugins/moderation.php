@@ -99,7 +99,7 @@ function botarLedgerUpdate($chatId,$userId,$kind,$expiresAt=null){
  rewind($fp);$d=json_decode(stream_get_contents($fp)?:'{}',true);if(!is_array($d))$d=[];
  $chat=(string)$chatId;$uid=(string)$userId;if(!isset($d[$chat])||!is_array($d[$chat]))$d[$chat]=[];
  if(!isset($d[$chat][$uid])||!is_array($d[$chat][$uid]))$d[$chat][$uid]=[];
- if($kind==='remove'){unset($d[$chat][$uid]['ban'],$d[$chat][$uid]['mute']);}
+ if($kind==='remove'){unset($d[$chat][$uid]['ban'],$d[$chat][$uid]['mute']);}\n elseif($kind==='remove_ban'){unset($d[$chat][$uid]['ban']);}\n elseif($kind==='remove_mute'){unset($d[$chat][$uid]['mute']);}
  else{$d[$chat][$uid][$kind]=['updated_at'=>time(),'expires_at'=>$expiresAt?(int)$expiresAt:null];}
  if(empty($d[$chat][$uid]))unset($d[$chat][$uid]);
  $json=json_encode($d,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT);rewind($fp);$ok=$json!==false&&ftruncate($fp,0)&&fwrite($fp,$json)!==false&&fflush($fp);
@@ -138,7 +138,7 @@ function command_unban() {
     if(!botarModerationGate())return;
     $target=botarTargetOrReply(botarCommandArgs());if(!$target)return;
     $result=unbanChatMember($chatId,$target);
-    if($result!==false)botarLedgerUpdate($chatId,$target,'remove');
+    if($result!==false)botarLedgerUpdate($chatId,$target,'remove_ban');
     sendMessage($result!==false?"تم فك الحظر • ID: ".$target:"تعذر فك الحظر.");
 }
 function command_kick() {
