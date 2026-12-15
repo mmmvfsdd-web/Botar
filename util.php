@@ -7,7 +7,24 @@ function sendCommand($command,$data=false,$fullReturn=false){
     $ch=curl_init(apiUrl($command));
     if(!$ch)return false;
     curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>25,CURLOPT_HTTPHEADER=>['Accept: application/json']]);
-    if($data!==false && $data!==null){ curl_setopt($ch,CURLOPT_POST,true); curl_setopt($ch,CURLOPT_POSTFIELDS,$data); }
+    if($data!==false && $data!==null){
+        // Telegram expects nested Bot API objects (such as ChatPermissions) as JSON strings.
+        // PHP cURL form encoding otherwise turns nested arrays into invalid form fields.
+        if(is_array($data)){
+            foreach($data as $key=>$value){
+                if(is_array($value)){
+                    $encoded=json_encode($value,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+                    if($encoded===false){
+                        error_log("Botar: failed to JSON-encode Telegram parameter: ".$key);
+                        return false;
+                    }
+                    $data[$key]=$encoded;
+                }
+            }
+        }
+        curl_setopt($ch,CURLOPT_POST,true);
+        curl_setopt($ch,CURLOPT_POSTFIELDS,$data);
+    }
     $raw=curl_exec($ch); $err=curl_error($ch); $code=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE); curl_close($ch);
     if($raw===false){ error_log("Botar cURL error: ".$err); return false; }
     $json=json_decode($raw,true);
