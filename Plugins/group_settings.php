@@ -58,8 +58,8 @@ function command_lock(){
 function botarProcessGroupFilters(){
     global $chatId,$messageId,$messageData,$from_id,$chat;
     if(!in_array(($chat['type']??''),['group','supergroup'],true)||empty($messageId)||empty($messageData)||!empty($messageData['from']['is_bot']))return;
+    $s=botarGroupSettings($chatId);$locks=$s['locks']??[];if(!is_array($locks)||!in_array(true,$locks,true))return;
     if(function_exists('botarCanManageGroup')&&botarCanManageGroup($chatId,$from_id))return;
-    $s=botarGroupSettings($chatId);$locks=$s['locks']??[];if(!is_array($locks))return;
     $m=$messageData;$type=null;
     if(!empty($m['photo']))$type='photo';
     elseif(!empty($m['video']))$type='video';
