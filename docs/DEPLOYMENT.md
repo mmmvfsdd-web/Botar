@@ -14,7 +14,7 @@ Set these in your host's secret/environment settings:
 - PHP extensions: cURL and JSON.
 - HTTPS public endpoint; Telegram webhooks require HTTPS.
 - Web server configured to route the webhook URL to `index.php`.
-- Writable `Logs/` directory only if file logging is enabled.
+- Writable `Logs/` directory for JSON state and logs. On Railway, attach a persistent Volume mounted at `/app/Logs`; without it, JSON data may be lost when the container is replaced.
 
 ## Read-only health check
 
@@ -26,4 +26,4 @@ Configure Telegram's webhook to your deployed HTTPS endpoint using Bot API `setW
 
 ## Important
 
-The current plugin is a skeleton. Only the existing ping/start handlers are present. Do not deploy to a live community expecting the protection features described in README until those commands and group permissions have been implemented and tested in a staging group.
+The repository includes core moderation, subscription, assistant/role, welcome and message-lock commands, but the complete developer dashboard, broadcast workflow, channel notification linking and several advanced settings from README are still not implemented. Run offline regression tests and use a staging group before public deployment. Do not treat successful PHP lint as proof that Telegram permissions behave correctly.
